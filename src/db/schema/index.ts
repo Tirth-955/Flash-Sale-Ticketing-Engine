@@ -1,6 +1,5 @@
 import { relations } from "drizzle-orm";
 import { events } from "./events.js";
-import { idempotencyKeys } from "./idempotency-keys.js";
 import { orders } from "./orders.js";
 import { reservations } from "./reservations.js";
 import { users } from "./users.js";
@@ -9,12 +8,10 @@ export * from "./users.js";
 export * from "./events.js";
 export * from "./reservations.js";
 export * from "./orders.js";
-export * from "./idempotency-keys.js";
 
 export const usersRelations = relations(users, ({ many }) => ({
     reservations: many(reservations),
     orders: many(orders),
-    idempotencyKeys: many(idempotencyKeys),
 }));
 
 export const eventsRelations = relations(events, ({ many }) => ({
@@ -43,13 +40,6 @@ export const ordersRelations = relations(orders, ({ one }) => ({
     }),
     user: one(users, {
         fields: [orders.userId],
-        references: [users.id],
-    }),
-}));
-
-export const idempotencyKeysRelations = relations(idempotencyKeys, ({ one }) => ({
-    user: one(users, {
-        fields: [idempotencyKeys.userId],
         references: [users.id],
     }),
 }));

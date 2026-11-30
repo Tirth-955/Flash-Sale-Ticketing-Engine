@@ -17,6 +17,6 @@ pool.on("error", (err) => {
 
 export const db = drizzle(pool, { schema });
 
-export async function closeDb(): Promise<void> {
+export async function closeDb() {
     await pool.end();
 }
