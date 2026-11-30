@@ -1,0 +1,43 @@
+import { env } from "../../../config/env.js";
+import { ConflictError, NotFoundError } from "../../../utils/errors.js";
+import {
+    findEventForNaiveReserve,
+    insertReservation,
+    setEventAvailableStockNaive,
+} from "../reservations.repository.js";
+import type { PurchaseStrategy, ReserveInput } from "./purchase-strategy.js";
+
+/**
+ * Intentionally broken naive strategy :
+ * no transaction, no lock, and absolute stock write computed in app memory.
+ */
+export class NaiveStrategy implements PurchaseStrategy {
+    async reserve(input: ReserveInput) {
+        const event = await findEventForNaiveReserve(input.eventId);
+        if (!event || event.status !== "PUBLISHED") {
+            throw new NotFoundError("Event not found");
+        }
+
+        const now = new Date();
+        if (now < event.saleStart || now > event.saleEnd) {
+            throw new ConflictError("SALE_NOT_OPEN", "Ticket sale is not currently open");
+        }
+
+        if (event.availableStock < input.quantity) {
+            throw new ConflictError("SOLD_OUT", "Not enough tickets available");
+        }
+
+        const nextStock = event.availableStock - input.quantity;
+        await setEventAvailableStockNaive(input.eventId, nextStock);
+
+        const expiresAt = new Date(Date.now() + env.RESERVATION_TTL_SECONDS * 1000);
+
+        return insertReservation(
+            input.userId,
+            input.eventId,
+            input.quantity,
+            expiresAt,
+            input.idempotencyKey
+        );
+    }
+}

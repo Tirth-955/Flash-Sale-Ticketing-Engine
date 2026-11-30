@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "../../db/db.js";
 import { events, reservations } from "../../db/schema/index.js";
 
@@ -18,12 +18,10 @@ export async function findEventForNaiveReserve(eventId: string) {
     return event;
 }
 
-export async function decrementEventStockNaive(eventId: string, quantity: number) {
+export async function setEventAvailableStockNaive(eventId: string, newAvailableStock: number) {
     await db
         .update(events)
-        .set({
-            availableStock: sql`${events.availableStock} - ${quantity}`,
-        })
+        .set({ availableStock: newAvailableStock })
         .where(eq(events.id, eventId));
 }
 

@@ -15,7 +15,7 @@ const EnvSchema = z.object({
     RESERVATION_TTL_SECONDS: z.coerce.number().int().positive().default(300),
     MAX_TICKETS_PER_RESERVATION: z.coerce.number().int().min(1).max(10).default(5),
 
-    PURCHASE_STRATEGY: z.enum(["atomic", "pessimistic", "optimistic"]).default("atomic"),
+    PURCHASE_STRATEGY: z.enum(["naive", "atomic", "pessimistic", "optimistic"]).default("atomic"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
