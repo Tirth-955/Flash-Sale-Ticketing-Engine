@@ -1,6 +1,5 @@
-import crypto from "node:crypto";
 import type { Request, Response } from "express";
-import { UnauthorizedError } from "../../utils/errors.js";
+import { BadRequestError, UnauthorizedError } from "../../utils/errors.js";
 import { reserveTickets } from "./reservations.service.js";
 
 export async function createReservationHandler(req: Request, res: Response) {
@@ -8,9 +7,13 @@ export async function createReservationHandler(req: Request, res: Response) {
         throw new UnauthorizedError();
     }
 
+    const idempotencyKey = req.header("idempotency-key")?.trim();
+    if (!idempotencyKey) {
+        throw new BadRequestError("Idempotency-Key header is required");
+    }
+
     const eventId = String(req.params.id);
     const { quantity } = req.body;
-    const idempotencyKey = req.header("idempotency-key")?.trim() || crypto.randomUUID();
 
     const reservation = await reserveTickets({
         userId: req.user.id,
