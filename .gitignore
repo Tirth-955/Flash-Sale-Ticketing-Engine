@@ -24,4 +24,7 @@ Thumbs.db
 !.vscode/extensions.json
 
 # Miscellaneous
-PLAN/
+PLAN.md
+
+# Load testing generated tokens
+k6/tokens.json
