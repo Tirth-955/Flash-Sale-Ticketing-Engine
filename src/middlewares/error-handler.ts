@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { logger } from "../config/logger.js";
-import { AppError, NotFoundError } from "../utils/errors.js";
+import { AppError, NotFoundError, mapPgErrorToAppError } from "../utils/errors.js";
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
     next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`));
@@ -14,8 +14,10 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
         return;
     }
 
-    if (err instanceof AppError) {
-        const { statusCode, code, message, details } = err;
+    const appError = err instanceof AppError ? err : mapPgErrorToAppError(err);
+
+    if (appError) {
+        const { statusCode, code, message, details } = appError;
 
         log.warn({ code, status: statusCode }, message);
 

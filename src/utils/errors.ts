@@ -52,3 +52,48 @@ export class ConflictError extends AppError {
         super(409, code, message);
     }
 }
+
+type PgErrorLike = {
+    code?: string;
+    constraint?: string;
+    cause?: { code?: string; constraint?: string };
+};
+
+export function getPgErrorCode(err: unknown): string | undefined {
+    const pgErr = err as PgErrorLike | null | undefined;
+    return pgErr?.code ?? pgErr?.cause?.code;
+}
+
+export function mapPgErrorToAppError(err: unknown): AppError | null {
+    const pgErr = err as PgErrorLike | null | undefined;
+    const code = pgErr?.code ?? pgErr?.cause?.code;
+    const constraint = pgErr?.constraint ?? pgErr?.cause?.constraint;
+
+    if (code === "23505") {
+        if (constraint === "users_email_unique") {
+            return new ConflictError(
+                "EMAIL_ALREADY_EXISTS",
+                "An account with this email already exists"
+            );
+        }
+
+        if (constraint === "reservations_user_idempotency_key_unique") {
+            return new ConflictError(
+                "DUPLICATE_IDEMPOTENCY_KEY",
+                "A reservation with this Idempotency-Key already exists"
+            );
+        }
+
+        return new ConflictError("UNIQUE_VIOLATION", "Resource already exists");
+    }
+
+    if (code === "23514") {
+        if (constraint === "events_available_stock_non_negative") {
+            return new ConflictError("SOLD_OUT", "Not enough tickets available");
+        }
+
+        return new ConflictError("CHECK_VIOLATION", "Database check constraint violated");
+    }
+
+    return null;
+}
