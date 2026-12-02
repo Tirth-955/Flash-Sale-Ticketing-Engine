@@ -44,7 +44,7 @@ export class NaiveStrategy implements PurchaseStrategy {
             db,
             input.userId,
             input.eventId,
-            input.quantity,cls
+            input.quantity,
             expiresAt,
             input.idempotencyKey
         );
