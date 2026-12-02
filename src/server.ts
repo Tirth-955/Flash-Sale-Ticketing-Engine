@@ -5,7 +5,10 @@ import { closeDb } from "./db/db.js";
 import { redis } from "./db/redis.js";
 
 const server = createApp().listen(env.PORT, () => {
-    logger.info({ port: env.PORT, env: env.NODE_ENV }, "HTTP server listening");
+    logger.info(
+        { port: env.PORT, env: env.NODE_ENV, strategy: env.PURCHASE_STRATEGY },
+        "HTTP server listening"
+    );
 });
 
 function shutdown(signal: NodeJS.Signals): void {
