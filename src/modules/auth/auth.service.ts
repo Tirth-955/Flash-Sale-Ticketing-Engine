@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { env } from "../../config/env.js";
+import { db } from "../../db/db.js";
 import { UnauthorizedError } from "../../utils/errors.js";
 import { createUser, findUserByEmail } from "./auth.repository.js";
 
@@ -8,11 +9,11 @@ const BCRYPT_ROUNDS = 10;
 
 export async function registerUser(email: string, password: string) {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    return createUser(email, passwordHash, "USER");
+    return createUser(db, email, passwordHash, "USER");
 }
 
 export async function loginUser(email: string, password: string) {
-    const user = await findUserByEmail(email);
+    const user = await findUserByEmail(db, email);
     if (!user) {
         throw new UnauthorizedError("Invalid email or password");
     }

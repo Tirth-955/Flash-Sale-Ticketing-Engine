@@ -1,4 +1,5 @@
 import { env } from "../../../config/env.js";
+import { db } from "../../../db/db.js";
 import { ConflictError, NotFoundError } from "../../../utils/errors.js";
 import {
     findEventForNaiveReserve,
@@ -15,7 +16,7 @@ import type { PurchaseStrategy, ReserveInput } from "./purchase-strategy.js";
  */
 export class NaiveStrategy implements PurchaseStrategy {
     async reserve(input: ReserveInput) {
-        const event = await findEventForNaiveReserve(input.eventId);
+        const event = await findEventForNaiveReserve(db, input.eventId);
 
         if (!event || event.status !== "PUBLISHED") {
             throw new NotFoundError("Event not found");
@@ -35,14 +36,15 @@ export class NaiveStrategy implements PurchaseStrategy {
 
         const nextStock = event.availableStock - input.quantity;
 
-        await setEventAvailableStockNaive(input.eventId, nextStock);
+        await setEventAvailableStockNaive(db, input.eventId, nextStock);
 
         const expiresAt = new Date(Date.now() + env.RESERVATION_TTL_SECONDS * 1000);
 
         return insertReservation(
+            db,
             input.userId,
             input.eventId,
-            input.quantity,
+            input.quantity,cls
             expiresAt,
             input.idempotencyKey
         );

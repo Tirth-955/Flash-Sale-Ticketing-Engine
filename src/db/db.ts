@@ -17,6 +17,11 @@ pool.on("error", (err) => {
 
 export const db = drizzle(pool, { schema });
 
+// Either the root db client or a transaction (tx) from db.transaction(...)
+export type DbClient = typeof db;
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type DbExecutor = DbClient | DbTransaction;
+
 export async function closeDb() {
     await pool.end();
 }

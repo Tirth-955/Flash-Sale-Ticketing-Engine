@@ -1,10 +1,10 @@
 import { and, asc, count, eq } from "drizzle-orm";
-import { db } from "../../db/db.js";
+import type { DbExecutor } from "../../db/db.js";
 import { events } from "../../db/schema/index.js";
 import type { CreateEventInput } from "./events.schema.js";
 
-export async function insertEvent(input: CreateEventInput) {
-    const [created] = await db
+export async function insertEvent(executor: DbExecutor, input: CreateEventInput) {
+    const [created] = await executor
         .insert(events)
         .values({
             name: input.name,
@@ -27,8 +27,8 @@ export async function insertEvent(input: CreateEventInput) {
     return created;
 }
 
-export async function updateEventStatusToPublished(id: string) {
-    const [updated] = await db
+export async function updateEventStatusToPublished(executor: DbExecutor, id: string) {
+    const [updated] = await executor
         .update(events)
         .set({ status: "PUBLISHED" })
         .where(eq(events.id, id))
@@ -37,16 +37,16 @@ export async function updateEventStatusToPublished(id: string) {
     return updated;
 }
 
-export async function findPublishedEvents(limit: number, offset: number) {
+export async function findPublishedEvents(executor: DbExecutor, limit: number, offset: number) {
     const [items, totalRows] = await Promise.all([
-        db
+        executor
             .select()
             .from(events)
             .where(eq(events.status, "PUBLISHED"))
             .orderBy(asc(events.saleStart), asc(events.createdAt))
             .limit(limit)
             .offset(offset),
-        db.select({ total: count() }).from(events).where(eq(events.status, "PUBLISHED")),
+        executor.select({ total: count() }).from(events).where(eq(events.status, "PUBLISHED")),
     ]);
 
     return {
@@ -55,8 +55,8 @@ export async function findPublishedEvents(limit: number, offset: number) {
     };
 }
 
-export async function findPublishedEventById(id: string) {
-    const [event] = await db
+export async function findPublishedEventById(executor: DbExecutor, id: string) {
+    const [event] = await executor
         .select()
         .from(events)
         .where(and(eq(events.id, id), eq(events.status, "PUBLISHED")))
@@ -65,8 +65,8 @@ export async function findPublishedEventById(id: string) {
     return event;
 }
 
-export async function findEventById(id: string) {
-    const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1);
+export async function findEventById(executor: DbExecutor, id: string) {
+    const [event] = await executor.select().from(events).where(eq(events.id, id)).limit(1);
 
     return event;
 }

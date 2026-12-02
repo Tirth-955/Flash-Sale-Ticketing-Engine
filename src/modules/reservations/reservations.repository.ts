@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import { db } from "../../db/db.js";
+import type { DbExecutor } from "../../db/db.js";
 import { events, reservations } from "../../db/schema/index.js";
 
-export async function findEventForNaiveReserve(eventId: string) {
-    const [event] = await db
+export async function findEventForNaiveReserve(executor: DbExecutor, eventId: string) {
+    const [event] = await executor
         .select({
             id: events.id,
             status: events.status,
@@ -18,21 +18,26 @@ export async function findEventForNaiveReserve(eventId: string) {
     return event;
 }
 
-export async function setEventAvailableStockNaive(eventId: string, newAvailableStock: number) {
-    await db
+export async function setEventAvailableStockNaive(
+    executor: DbExecutor,
+    eventId: string,
+    newAvailableStock: number
+) {
+    await executor
         .update(events)
         .set({ availableStock: newAvailableStock })
         .where(eq(events.id, eventId));
 }
 
 export async function insertReservation(
+    executor: DbExecutor,
     userId: string,
     eventId: string,
     quantity: number,
     expiresAt: Date,
     idempotencyKey: string
 ) {
-    const [created] = await db
+    const [created] = await executor
         .insert(reservations)
         .values({
             userId,
