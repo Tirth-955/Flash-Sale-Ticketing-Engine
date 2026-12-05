@@ -55,7 +55,7 @@ async function seedLoadUsers(): Promise<void> {
 
     const tokens = loadUsers.map((user) =>
         jwt.sign({ sub: user.id, email: user.email, role: user.role }, env.JWT_SECRET, {
-            expiresIn: "24h",
+            expiresIn: "30d",
         })
     );
 

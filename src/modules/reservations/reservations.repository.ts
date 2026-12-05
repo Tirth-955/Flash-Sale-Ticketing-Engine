@@ -1,8 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../db/db.js";
 import { events, reservations } from "../../db/schema/index.js";
 
-export async function findEventForNaiveReserve(executor: DbExecutor, eventId: string) {
+export async function findEventForReserve(executor: DbExecutor, eventId: string) {
     const [event] = await executor
         .select({
             id: events.id,
@@ -50,6 +50,31 @@ export async function decrementEventStock(executor: DbExecutor, eventId: string,
         .update(events)
         .set({ availableStock: sql`${events.availableStock} - ${quantity}` })
         .where(eq(events.id, eventId));
+}
+
+export async function decrementEventStockAtomic(
+    executor: DbExecutor,
+    eventId: string,
+    quantity: number
+) {
+    const [updated] = await executor
+        .update(events)
+        .set({ availableStock: sql`${events.availableStock} - ${quantity}` })
+        .where(
+            and(
+                eq(events.id, eventId),
+                eq(events.status, "PUBLISHED"),
+                lte(events.saleStart, sql`now()`),
+                gte(events.saleEnd, sql`now()`),
+                gte(events.availableStock, quantity)
+            )
+        )
+        .returning({
+            id: events.id,
+            availableStock: events.availableStock,
+        });
+
+    return updated;
 }
 
 export async function insertReservation(

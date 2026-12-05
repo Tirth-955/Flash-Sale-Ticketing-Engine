@@ -2,7 +2,7 @@ import { env } from "../../../config/env.js";
 import { db } from "../../../db/db.js";
 import { ConflictError, NotFoundError } from "../../../utils/errors.js";
 import {
-    findEventForNaiveReserve,
+    findEventForReserve,
     insertReservation,
     setEventAvailableStockNaive,
 } from "../reservations.repository.js";
@@ -16,7 +16,7 @@ import type { PurchaseStrategy, ReserveInput } from "./purchase-strategy.js";
  */
 export class NaiveStrategy implements PurchaseStrategy {
     async reserve(input: ReserveInput) {
-        const event = await findEventForNaiveReserve(db, input.eventId);
+        const event = await findEventForReserve(db, input.eventId);
 
         if (!event || event.status !== "PUBLISHED") {
             throw new NotFoundError("Event not found");
