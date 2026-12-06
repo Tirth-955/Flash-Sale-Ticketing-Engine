@@ -1,22 +1,22 @@
 # Why the Naive Strategy Oversold (Race Condition Analysis)
 
-Under load testing against an event with **100 tickets** (`PURCHASE_STRATEGY=naive`, `RATE_LIMIT_ENABLED=false`), the naive implementation sold **102 tickets** (**2 oversold**).
+Under load testing against an event with **100 tickets** (`PURCHASE_STRATEGY=naive`, `RATE_LIMIT_ENABLED=false`), the naive implementation sold **103 tickets** (**3 oversold**).
 
 Full run details are recorded in [naive.md](./benchmarks/naive.md).
 
 ## Measured Numbers
 
-| Metric | Value |
-| --- | --- |
-| Total requests | `9,723` (`194.46 req/s`) |
-| HTTP 201 (reservations created) | `102` |
-| HTTP 409 (sold out) | `9,621` |
-| HTTP 5xx | `0` |
-| p95 latency | `675.87 ms` |
-| Initial `total_stock` | `100` |
-| Final `available_stock` | `0` |
-| Active sold (`PENDING` + `CONFIRMED`) | `102` |
-| **Oversold tickets** | **`2`** |
+| Metric                                | Value                    |
+| ------------------------------------- | ------------------------ |
+| Total requests                        | `9,874` (`197.48 req/s`) |
+| HTTP 201 (reservations created)       | `103`                    |
+| HTTP 409 (sold out)                   | `9,771`                  |
+| HTTP 5xx                              | `0`                      |
+| p95 latency                           | `4.48 ms`                |
+| Initial `total_stock`                 | `100`                    |
+| Final `available_stock`               | `0`                      |
+| Active sold (`PENDING` + `CONFIRMED`) | `103`                    |
+| **Oversold tickets**                  | **`3`**                  |
 
 ## Why Single-Threaded Node.js Still Races
 
@@ -63,3 +63,5 @@ Both steps — checking/decrementing `available_stock` and inserting the reserva
 
 - **Pessimistic lock (`SELECT ... FOR UPDATE`):** Lock the event row first so `T2` blocks until `T1` commits, then `T2` reads `available_stock = 0` and returns `409`.
 - **Atomic conditional update (`UPDATE ... WHERE available_stock >= $qty RETURNING ...`):** Let PostgreSQL serialize the row update and reject `T2` when zero rows are updated.
+
+Both fixes are measured in [comparison.md](./benchmarks/comparison.md): each sold exactly **100 of 100** with **0 oversold**.
