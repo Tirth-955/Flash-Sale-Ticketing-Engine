@@ -2,6 +2,9 @@ import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../db/db.js";
 import { events, reservations } from "../../db/schema/index.js";
 
+import type { Reservation } from "../../db/schema/index.js";
+import type { ReserveInput } from "./strategies/purchase-strategy.js";
+
 export async function findEventForReserve(executor: DbExecutor, eventId: string) {
     const [event] = await executor
         .select({
@@ -75,6 +78,49 @@ export async function decrementEventStockAtomic(
         });
 
     return updated;
+}
+
+export async function reserveAtomicOneStatement(
+    executor: DbExecutor,
+    input: ReserveInput,
+    expiresAt: Date
+): Promise<Reservation | undefined> {
+    const dec = executor.$with("dec").as(
+        executor
+            .update(events)
+            .set({ availableStock: sql`${events.availableStock} - ${input.quantity}` })
+            .where(
+                and(
+                    eq(events.id, input.eventId),
+                    eq(events.status, "PUBLISHED"),
+                    lte(events.saleStart, sql`now()`),
+                    gte(events.saleEnd, sql`now()`),
+                    gte(events.availableStock, input.quantity)
+                )
+            )
+            .returning({ id: events.id })
+    );
+
+    const [created] = await executor
+        .with(dec)
+        .insert(reservations)
+        .select(
+            executor
+                .select({
+                    id: sql`gen_random_uuid()`.as("id"),
+                    userId: sql`${input.userId}::uuid`.as("user_id"),
+                    eventId: dec.id,
+                    quantity: sql`${input.quantity}::integer`.as("quantity"),
+                    status: sql`'PENDING'::reservation_status`.as("status"),
+                    expiresAt: sql`${expiresAt.toISOString()}::timestamptz`.as("expires_at"),
+                    idempotencyKey: sql`${input.idempotencyKey}::text`.as("idempotency_key"),
+                    createdAt: sql`now()`.as("created_at"),
+                })
+                .from(dec)
+        )
+        .returning();
+
+    return created;
 }
 
 export async function insertReservation(

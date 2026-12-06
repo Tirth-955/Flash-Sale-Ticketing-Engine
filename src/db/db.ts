@@ -16,6 +16,7 @@ pool.on("error", (err) => {
 });
 
 export const db = drizzle(pool, { schema });
+// export const db = drizzle(pool, { schema, logger: true });
 
 // Either the root db client or a transaction (tx) from db.transaction(...)
 export type DbClient = typeof db;

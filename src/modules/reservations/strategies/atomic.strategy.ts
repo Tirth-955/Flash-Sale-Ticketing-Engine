@@ -1,47 +1,33 @@
 import { env } from "../../../config/env.js";
 import { db } from "../../../db/db.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../../utils/errors.js";
-import {
-    decrementEventStockAtomic,
-    findEventForReserve,
-    insertReservation,
-} from "../reservations.repository.js";
+import { ConflictError, NotFoundError } from "../../../utils/errors.js";
+import { findEventForReserve, reserveAtomicOneStatement } from "../reservations.repository.js";
 import type { PurchaseStrategy, ReserveInput } from "./purchase-strategy.js";
 
 /**
- * Atomic conditional update strategy (default):
- * decrements stock only when the event is published, on sale, and has enough stock.
+ * Atomic strategy:
+ * decrement stock + insert reservation in ONE SQL statement.
+ * Fast path = 1 query. The extra SELECT only runs when the reservation failed,
+ * to report the right error.
  */
 export class AtomicUpdateStrategy implements PurchaseStrategy {
     async reserve(input: ReserveInput) {
-        return db.transaction(async (tx) => {
-            const updated = await decrementEventStockAtomic(tx, input.eventId, input.quantity);
+        const expiresAt = new Date(Date.now() + env.RESERVATION_TTL_SECONDS * 1000);
 
-            if (!updated) {
-                const event = await findEventForReserve(tx, input.eventId);
+        const reservation = await reserveAtomicOneStatement(db, input, expiresAt);
+        if (reservation) return reservation;
 
-                if (!event || event.status !== "PUBLISHED") {
-                    throw new NotFoundError("Event not found");
-                }
+        const event = await findEventForReserve(db, input.eventId);
 
-                const now = new Date();
-                if (now < event.saleStart || now > event.saleEnd) {
-                    throw new ForbiddenError("Ticket sale is not currently open");
-                }
+        if (!event || event.status !== "PUBLISHED") {
+            throw new NotFoundError("Event not found");
+        }
 
-                throw new ConflictError("SOLD_OUT", "Not enough tickets available");
-            }
+        const now = new Date();
+        if (now < event.saleStart || now > event.saleEnd) {
+            throw new ConflictError("SALE_NOT_OPEN", "Ticket sale is not currently open");
+        }
 
-            const expiresAt = new Date(Date.now() + env.RESERVATION_TTL_SECONDS * 1000);
-
-            return insertReservation(
-                tx,
-                input.userId,
-                input.eventId,
-                input.quantity,
-                expiresAt,
-                input.idempotencyKey
-            );
-        });
+        throw new ConflictError("SOLD_OUT", "Not enough tickets available");
     }
 }
