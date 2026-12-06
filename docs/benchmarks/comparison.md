@@ -53,14 +53,38 @@ Both strategies serialize on the same event row:
 
 At ~197 req/s average with only 10 pooled connections, p95 is dominated by waiting for a connection / the row lock, not by the choice between the two SQL shapes.
 
+## Reference: the naive baseline
+
+For context, the intentionally broken `naive` strategy measured p95 `4.52 ms` in the same session — faster than both correct strategies because it takes no lock and runs no transaction. It also sold **105 of 100** tickets (**5 oversold**, `invariants_hold: false`). That is the trade-off this project is about: the fastest path is the wrong one. See `docs/benchmarks/naive.md`.
+
 ## Caveats
 
 - Numbers are from one laptop and are a **relative comparison**, not production capacity.
 - p95 here is averaged over the full 50 s ramp, which spends most of its time below 250 req/s. To isolate the 500 req/s stage, a focused constant-arrival-rate run would be the next step.
-- Earlier runs in this repo (`atomic` 22.72 ms, `pessimistic` 9.32 ms) were taken in a different session and are kept in their per-strategy files as historical data; they are **not** part of this head-to-head.
+
+## Which strategy for which situation (latest session — 3 runs per strategy)
+
+Three more runs per strategy, same machine, same event (`100` tickets), same load profile:
+
+| Metric | `naive` | `pessimistic` | `atomic` |
+| --- | --- | --- | --- |
+| Mean p95 (3 runs) | `4.47 ms` | `8.10 ms` | `7.29 ms` |
+| Mean avg (3 runs) | `2.03 ms` | `3.67 ms` | `3.89 ms` |
+| HTTP 201 per run | `103 / 102 / 103` | `100 / 100 / 100` | `100 / 100 / 100` |
+| **Oversold per run** | **`3 / 2 / 3`** | **`0 / 0 / 0`** | **`0 / 0 / 0`** |
+| Unexpected 5xx | `0` | `0` | `0` |
+| `available + active = total` | `false` | `true` | `true` |
+
+**Conclusion:**
+
+- **`atomic` is the default.** It is the simplest correct path: one conditional `UPDATE ... WHERE available_stock >= $qty` plus the reservation insert in the same transaction. Fewest round trips, no explicit lock statement, and it sold exactly 100 of 100 in all three runs. Use it for the normal booking endpoint.
+- **`pessimistic` (`SELECT ... FOR UPDATE`) is the fallback when you must read and branch before writing** — for example checking several rules against the same row, or an admin/ops action. It is equally correct, but it takes an explicit lock, so writers queue on the one hot event row. It measured slightly slower here (`8.10 vs 7.29 ms` mean p95), but that gap is smaller than pessimistic's own spread (`7.28–9.55 ms`), so the two are effectively tied — pick on clarity, not on these numbers.
+- **`naive` is never for production.** It is kept only as evidence: it is the fastest (`4.47 ms`) because it skips the lock and the transaction, and it oversold in every run (`102–103` tickets sold against `100`). Use it in tests and demos to show the bug, never in a real sale.
+
+**On the numbers:** every run is from **one laptop** (i5-12500H, 16 GB) driven by the same `ramping-arrival-rate` script. The ~`197 req/s` throughput is the load generator's target for all three strategies, not a measurement of system capacity. These results are a **relative comparison within this setup, not production capacity**.
 
 ## Related files
 
 - `docs/benchmarks/atomic.md`
 - `docs/benchmarks/pessimistic.md`
-- `docs/benchmarks/naive.md` (the buggy baseline: 102/100 sold)
+- `docs/benchmarks/naive.md` (the buggy baseline: oversold in every run — latest 105/100)
