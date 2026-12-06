@@ -41,8 +41,7 @@ Same machine and setup for all four runs:
 
 - **p95:** 6.53 ms (`FOR UPDATE`) vs 6.68 ms (atomic) → **0.15 ms apart**.
 - That gap is **smaller than `FOR UPDATE`'s own spread** (6.83 − 6.23 = 0.60 ms), so it is noise. **No reliable winner.**
-- `FOR UPDATE` is marginally better on avg and p99, but those gaps (0.47 ms and 2.21 ms) are also small relative to singl
-e-laptop variance.
+- `FOR UPDATE` is marginally better on avg and p99, but those gaps (0.47 ms and 2.21 ms) are also small relative to single-laptop variance.
 - Both strategies sold exactly 100/100 tickets with 0 oversold and 0 unexpected 5xx.
 
 ## Why they are close
@@ -50,19 +49,15 @@ e-laptop variance.
 Both strategies serialize on the same event row:
 
 - **`FOR UPDATE`** takes a row lock first, queues writers, then decrements and inserts.
-- **Atomic** does the decrement + insert in a single conditional statement, so it does fewer round trips, but it still se
-rializes on the same row.
+- **Atomic** does the decrement + insert in a single conditional statement, so it does fewer round trips, but it still serializes on the same row.
 
-At ~197 req/s average with only 10 pooled connections, p95 is dominated by waiting for a connection / the row lock, not b
-y the choice between the two SQL shapes.
+At ~197 req/s average with only 10 pooled connections, p95 is dominated by waiting for a connection / the row lock, not by the choice between the two SQL shapes.
 
 ## Caveats
 
 - Numbers are from one laptop and are a **relative comparison**, not production capacity.
-- p95 here is averaged over the full 50 s ramp, which spends most of its time below 250 req/s. To isolate the 500 req/s s
-tage, a focused constant-arrival-rate run would be the next step.
-- Earlier runs in this repo (`atomic` 22.72 ms, `pessimistic` 9.32 ms) were taken in a different session and are kept in 
-their per-strategy files as historical data; they are **not** part of this head-to-head.
+- p95 here is averaged over the full 50 s ramp, which spends most of its time below 250 req/s. To isolate the 500 req/s stage, a focused constant-arrival-rate run would be the next step.
+- Earlier runs in this repo (`atomic` 22.72 ms, `pessimistic` 9.32 ms) were taken in a different session and are kept in their per-strategy files as historical data; they are **not** part of this head-to-head.
 
 ## Related files
 
